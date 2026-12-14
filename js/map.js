@@ -12,6 +12,8 @@
  * Kode tile: 0 kosong, 1 tanah, 2 brick, 3-6 pipa (kiri-atas, kanan-atas, kiri-badan, kanan-badan), 7 Lucky Block.
  */
 const TILE_LUCKY = 7;
+const TILE_GATE = 8;     // Gerbang penghalang: terkunci sampai semua Lucky Block di level dijawab.
+const GATE_COL = 137;    // Kolom gerbang (lebar 2 tile), tepat sebelum tangga & bendera.
 
 /* Pola grup blok: 'B' = brick, '?' = Lucky Block, '.' = kosong.
  * groups: [kolom, baris, pola, koinDiAtas?]   ledges: [kolom, baris, panjang]
@@ -154,6 +156,10 @@ class GameMap {
     for (let i = 0; i < 3; i++) this.column(145 + i, 3 - i);
     this.coinRow(143, 8, 2);
 
+    // 6b) Gerbang penghalang: tembok setinggi layar, terbuka hanya jika semua Lucky Block sudah dijawab.
+    this.gate = { c: GATE_COL, w: 2, x: GATE_COL * T, open: false, anim: 0, shake: 0, total: this.luckyBlocks.length };
+    for (let r = 0; r < 13; r++) for (let i = 0; i < this.gate.w; i++) this.set(GATE_COL + i, r, TILE_GATE);
+
     // 7) Koin tambahan di tanah.
     for (const [c, r, n] of L.coins) this.coinRow(c, r, n);
 
@@ -198,6 +204,20 @@ class GameMap {
     return this.height-h;
   }
 
+  /* ---------- Gerbang & progres kuis ---------- */
+  answeredCount() { return this.luckyBlocks.filter(b => b.used).length; }
+  allAnswered() { return this.luckyBlocks.every(b => b.used); }
+  openGate() {
+    const g = this.gate; if (g.open) return;
+    g.open = true; g.anim = 0;
+    for (let r = 0; r < 13; r++) for (let i = 0; i < g.w; i++) this.set(g.c + i, r, 0);
+  }
+  updateGate(dt) {
+    const g = this.gate;
+    g.shake = Math.max(0, g.shake - dt);
+    if (g.open && g.anim < 1) g.anim = Math.min(1, g.anim + dt * 0.9);
+  }
+
   makeCoin(c, r) { return { x: c * 32 + 8, y: r * 32 + 6, w: 16, h: 20, got: false }; }
 
   isSolid(c, r) {
@@ -221,8 +241,9 @@ class GameMap {
     for (const b of this.bushes) this.drawBush(ctx, Math.round(b * T - camX), 13 * T);
     for (let r = 0; r < this.rows; r++) for (let c = c0; c <= c1 && c < this.cols; c++) {
       const t = this.get(c, r);
-      if (t && t !== TILE_LUCKY) this.drawTile(ctx, t, Math.round(c * T - camX), r * T, r === 0 || this.get(c, r - 1) === 0);
+      if (t && t !== TILE_LUCKY && t !== TILE_GATE) this.drawTile(ctx, t, Math.round(c * T - camX), r * T, r === 0 || this.get(c, r - 1) === 0);
     }
+    this.drawGate(ctx, camX, time);
     this.drawCoins(ctx, camX, time);
     this.drawHazards(ctx, camX, time);
     this.drawLuckyBlocks(ctx, camX, time);
@@ -292,19 +313,152 @@ class GameMap {
   }
 
 
+  /** Path persegi bulat (tanpa bergantung pada ctx.roundRect). */
+  rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+
+  /** Bintang kecil 4 sisi untuk efek berkilau. */
+  sparkle(ctx, x, y, s, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x, y, x + s, y); ctx.quadraticCurveTo(x, y, x, y + s);
+    ctx.quadraticCurveTo(x, y, x - s, y); ctx.quadraticCurveTo(x, y, x, y - s); ctx.fill(); ctx.restore();
+  }
+
   drawLuckyBlocks(ctx, camX, time) {
     for (const b of this.luckyBlocks) {
-      const x = Math.round(b.x - camX); if (x < -40 || x > 840) continue;
+      const x = Math.round(b.x - camX); if (x < -48 || x > 848) continue;
       // Efek pantul saat dipukul dari bawah (blok tetap solid, hanya gambarnya yang naik sebentar).
       const by = b.y - (b.bump > 0 ? Math.round(Math.sin(b.bump / 0.18 * Math.PI) * 8) : 0);
-      const glow = b.used ? 0 : (Math.sin(time * 6 + b.c) * .5 + .5);
-      ctx.fillStyle = b.used ? '#9a741e' : (glow > .6 ? '#ffd94d' : '#ffcf33'); ctx.fillRect(x + 2, by + 2, 28, 28);
-      ctx.fillStyle = b.used ? '#b58a2a' : '#fff0a0'; ctx.fillRect(x + 4, by + 4, 24, 5);
-      ctx.fillStyle = '#6e3a0e'; ctx.fillRect(x, by, 32, 4); ctx.fillRect(x, by + 28, 32, 4); ctx.fillRect(x, by, 4, 32); ctx.fillRect(x + 28, by, 4, 32);
-      ctx.fillRect(x + 6, by + 6, 3, 3); ctx.fillRect(x + 23, by + 6, 3, 3); ctx.fillRect(x + 6, by + 23, 3, 3); ctx.fillRect(x + 23, by + 23, 3, 3);
-      if (!b.used) { ctx.fillStyle = '#fff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', x + 16, by + 24); }
+      const used = b.used, pulse = Math.sin(time * 4 + b.c) * .5 + .5;
+
+      // Aura cahaya di belakang blok (hanya blok yang belum dijawab).
+      if (!used) {
+        const g = ctx.createRadialGradient(x + 16, by + 16, 8, x + 16, by + 16, 34 + pulse * 6);
+        g.addColorStop(0, 'rgba(255,230,90,' + (0.45 + pulse * .2) + ')'); g.addColorStop(1, 'rgba(255,200,40,0)');
+        ctx.fillStyle = g; ctx.fillRect(x - 24, by - 24, 80, 80);
+      }
+
+      ctx.save(); ctx.translate(x, by);
+      // Bayangan bawah blok
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; this.rr(ctx, 1, 3, 31, 30, 6); ctx.fill();
+      // Bingkai luar (gelap) + badan blok bergradasi
+      ctx.fillStyle = used ? '#4a3a22' : '#7a3a00'; this.rr(ctx, 0, 0, 32, 32, 6); ctx.fill();
+      const body = ctx.createLinearGradient(0, 0, 0, 32);
+      if (used) { body.addColorStop(0, '#b9a57a'); body.addColorStop(.5, '#8d7a52'); body.addColorStop(1, '#6a5836'); }
+      else { body.addColorStop(0, '#fff3a6'); body.addColorStop(.35, '#ffd23a'); body.addColorStop(.75, '#ff9f0a'); body.addColorStop(1, '#d96a00'); }
+      ctx.fillStyle = body; this.rr(ctx, 2, 2, 28, 28, 5); ctx.fill();
+
+      // Bevel: sisi terang kiri-atas, sisi gelap kanan-bawah
+      ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.strokeStyle = used ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.moveTo(4, 27); ctx.lineTo(4, 7); ctx.quadraticCurveTo(4, 4, 7, 4); ctx.lineTo(26, 4); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,50,0,.55)';
+      ctx.beginPath(); ctx.moveTo(28, 7); ctx.lineTo(28, 25); ctx.quadraticCurveTo(28, 28, 25, 28); ctx.lineTo(7, 28); ctx.stroke();
+
+      // Pantulan kaca (gloss) setengah atas
+      const gloss = ctx.createLinearGradient(0, 3, 0, 18);
+      gloss.addColorStop(0, used ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.8)'); gloss.addColorStop(1, 'rgba(255,255,255,.08)');
+      ctx.fillStyle = gloss; ctx.beginPath();
+      ctx.moveTo(3, 9); ctx.quadraticCurveTo(3, 3, 9, 3); ctx.lineTo(23, 3); ctx.quadraticCurveTo(29, 3, 29, 9);
+      ctx.lineTo(29, 12); ctx.quadraticCurveTo(16, 21, 3, 12); ctx.closePath(); ctx.fill();
+
+      if (!used) {
+        // Kilatan cahaya yang menyapu diagonal secara berkala
+        const t = (time * .75 + b.c * .37) % 2.4;
+        if (t < 1) {
+          ctx.save(); this.rr(ctx, 2, 2, 28, 28, 5); ctx.clip();
+          const sx = -18 + t * 64, sh = ctx.createLinearGradient(sx, 0, sx + 14, 0);
+          sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.65)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = sh; ctx.beginPath(); ctx.moveTo(sx + 8, 0); ctx.lineTo(sx + 22, 0); ctx.lineTo(sx + 6, 32); ctx.lineTo(sx - 8, 32); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        // Titik specular kecil
+        ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(8, 8, 2, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(12, 6, 1, 0, 7); ctx.fill();
+
+        // Tanda tanya dengan outline, gradasi, dan sedikit memantul
+        ctx.textAlign = 'center'; ctx.font = 'bold 22px "Press Start 2P", monospace';
+        const qy = 25 + Math.round(Math.sin(time * 5 + b.c) * 1);
+        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#7a3a00'; ctx.strokeText('?', 17, qy + 1);
+        const qg = ctx.createLinearGradient(0, 8, 0, 26); qg.addColorStop(0, '#ffffff'); qg.addColorStop(1, '#ffe9a0');
+        ctx.fillStyle = qg; ctx.fillText('?', 16, qy);
+      } else {
+        // Blok yang sudah dijawab: tanda centang
+        ctx.strokeStyle = '#2f1b00'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(9, 17); ctx.lineTo(14, 22); ctx.lineTo(24, 10); ctx.stroke();
+        ctx.strokeStyle = '#d7f5c8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(9, 16); ctx.lineTo(14, 21); ctx.lineTo(24, 9); ctx.stroke();
+      }
+      ctx.restore();
+
+      if (!used) {
+        this.sparkle(ctx, x - 2 + Math.round(Math.sin(time * 2 + b.c) * 2), by + 4, 4 + pulse * 2, .4 + pulse * .6);
+        this.sparkle(ctx, x + 35, by + 26, 3 + (1 - pulse) * 2, .3 + (1 - pulse) * .7);
+      }
     }
   }
+
+  /** Gerbang penghalang di depan tangga: terkunci (merah) sampai semua Lucky Block dijawab. */
+  drawGate(ctx, camX, time) {
+    const g = this.gate, T = this.TILE, H = 13 * T;
+    if (g.open && g.anim >= 1) return;
+    const w = g.w * T, x0 = Math.round(g.x - camX); if (x0 < -80 || x0 > 880) return;
+    const lift = g.open ? Math.round(g.anim * g.anim * (H + 20)) : 0;       // gerbang terangkat saat terbuka
+    const shake = g.shake > 0 ? Math.round(Math.sin(time * 80) * 3 * (g.shake / .35)) : 0;
+    const x = x0 + shake, ans = this.answeredCount();
+    ctx.save();
+    if (g.open) ctx.globalAlpha = 1 - g.anim * .6;
+    ctx.translate(0, -lift);
+
+    // Badan gerbang (batu gelap) + jeruji besi
+    const bg = ctx.createLinearGradient(x, 0, x + w, 0);
+    bg.addColorStop(0, '#2b2742'); bg.addColorStop(.5, '#4a4570'); bg.addColorStop(1, '#2b2742');
+    ctx.fillStyle = bg; ctx.fillRect(x, 0, w, H);
+    for (let r = 0; r < 13; r++) {                                     // garis batu
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x, r * T + T - 2, w, 2);
+      ctx.fillRect(x + (r % 2 ? 16 : 40), r * T, 2, T);
+    }
+    for (let i = 0; i < 4; i++) {                                      // jeruji vertikal
+      const bx = x + 5 + i * 15, bar = ctx.createLinearGradient(bx, 0, bx + 8, 0);
+      bar.addColorStop(0, '#9aa0b8'); bar.addColorStop(.5, '#e4e8f4'); bar.addColorStop(1, '#6d7390');
+      ctx.fillStyle = bar; ctx.fillRect(bx, 0, 8, H);
+    }
+    ctx.fillStyle = '#3a3f58'; for (let y = 24; y < H; y += 80) ctx.fillRect(x, y, w, 6);   // palang
+    ctx.fillStyle = '#1d1230'; ctx.fillRect(x - 3, 0, 3, H); ctx.fillRect(x + w, 0, 3, H);
+
+    // Energi merah berdenyut selama terkunci
+    if (!g.open) {
+      const pr = .12 + (Math.sin(time * 3) * .5 + .5) * .14;
+      ctx.fillStyle = 'rgba(229,37,33,' + pr + ')'; ctx.fillRect(x, 0, w, H);
+      for (let y = ((time * 40) % 48) - 48; y < H; y += 48) { ctx.fillStyle = 'rgba(255,120,100,.12)'; ctx.fillRect(x, y, w, 12); }
+    }
+
+    // Papan penanda + gembok di tengah
+    const sy = 150, px = x - 22, pw = w + 44;
+    ctx.fillStyle = '#1d1230'; this.rr(ctx, px, sy, pw, 74, 6); ctx.fill();
+    const pg = ctx.createLinearGradient(0, sy, 0, sy + 74);
+    pg.addColorStop(0, g.open ? '#6fe06a' : '#ff6a5f'); pg.addColorStop(1, g.open ? '#237d26' : '#a3201a');
+    ctx.fillStyle = pg; this.rr(ctx, px + 3, sy + 3, pw - 6, 68, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.3)'; this.rr(ctx, px + 5, sy + 5, pw - 10, 20, 3); ctx.fill();
+    // Gembok
+    const lx = x + w / 2;
+    ctx.strokeStyle = '#e8e8f0'; ctx.lineWidth = 4; ctx.beginPath();
+    if (g.open) ctx.arc(lx + 4, sy + 24, 7, Math.PI, 0.1 * Math.PI, false); else ctx.arc(lx, sy + 24, 7, Math.PI, 0, false);
+    ctx.stroke();
+    ctx.fillStyle = '#ffcf33'; this.rr(ctx, lx - 11, sy + 24, 22, 16, 3); ctx.fill();
+    ctx.fillStyle = '#7a3a00'; ctx.fillRect(lx - 2, sy + 28, 4, 7);
+    // Teks progres
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillText(g.open ? 'OPEN' : 'LOCKED', lx, sy + 55);
+    ctx.fillStyle = '#ffe36b'; ctx.fillText('?  ' + ans + '/' + g.total, lx, sy + 68);
+    ctx.restore();
+  }
+
   drawHazards(ctx,camX,time) {
     const p=this.movingPlatform; p.phase=time; p.y=p.baseY+Math.sin(time*1.4)*p.amp;
     let x=Math.round(p.x-camX); if(p.active&&x>-p.w-20&&x<900){ctx.fillStyle='#7143c4';ctx.fillRect(x,p.y,p.w,p.h);ctx.fillStyle='#bca4ff';ctx.fillRect(x,p.y,p.w,5);}
