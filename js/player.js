@@ -19,16 +19,52 @@ const Input = {
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.clear());
-    document.querySelectorAll('.touch-btn').forEach(btn => {
-      const key = btn.dataset.key, code = key === 'left' ? 'ArrowLeft' : key === 'right' ? 'ArrowRight' : 'Space';
-      const down = e => { e.preventDefault(); if (!this.enabled) return; this.keys.add(code); if (key === 'jump') this.jumpPressed = true; try { btn.setPointerCapture(e.pointerId); } catch (_) {} };
-      const up = e => { e.preventDefault(); this.keys.delete(code); };
-      btn.addEventListener('pointerdown', down);
-      ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev => btn.addEventListener(ev, up));
+    this.initTouch();
+  },
+  /* On-screen controls. One pointer = one finger: several fingers work at once (hold right + tap jump),
+     and a finger can slide between left and right without lifting. */
+  initTouch() {
+    const pad = document.getElementById('touch-controls'); if (!pad) return;
+    const MIN_JUMP_HOLD = 110;                              // ms: a quick tap still produces a proper jump
+    const codeOf = k => k === 'left' ? 'ArrowLeft' : k === 'right' ? 'ArrowRight' : 'Space';
+    const ptrs = new Map();                                 // pointerId -> {btn, key}
+    const timers = new Set();
+    let jumpDownAt = 0;
+    const held = key => { for (const e of ptrs.values()) if (e.key === key) return true; return false; };
+    const visual = (key, on) => pad.querySelectorAll('.touch-btn[data-key="' + key + '"]').forEach(b => b.classList.toggle('pressed', on));
+    const press = (id, btn) => {
+      const key = btn.dataset.key;
+      ptrs.set(id, { btn, key });
+      this.keys.add(codeOf(key)); visual(key, true);
+      if (key === 'jump') {
+        jumpDownAt = performance.now(); this.jumpPressed = true;
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+      }
+    };
+    const release = id => {
+      const e = ptrs.get(id); if (!e) return;
+      ptrs.delete(id);
+      if (held(e.key)) return;                              // another finger still holds this button
+      const drop = () => { if (!held(e.key)) { this.keys.delete(codeOf(e.key)); visual(e.key, false); } };
+      const wait = e.key === 'jump' ? MIN_JUMP_HOLD - (performance.now() - jumpDownAt) : 0;
+      if (wait > 0) { const t = setTimeout(() => { timers.delete(t); drop(); }, wait); timers.add(t); } else drop();
+    };
+    pad.addEventListener('pointerdown', e => {
+      const btn = e.target.closest ? e.target.closest('.touch-btn') : null; if (!btn) return;
+      e.preventDefault(); if (!this.enabled) return;
+      press(e.pointerId, btn);
     });
+    window.addEventListener('pointermove', e => {
+      const cur = ptrs.get(e.pointerId); if (!cur || cur.key === 'jump') return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest ? el.closest('.touch-btn') : null;
+      if (b && b !== cur.btn && b.dataset.key !== 'jump') { release(e.pointerId); press(e.pointerId, b); }   // slide left <-> right
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, e => release(e.pointerId)));
+    pad.addEventListener('contextmenu', e => e.preventDefault());
+    this._touchReset = () => { ptrs.clear(); timers.forEach(clearTimeout); timers.clear(); pad.querySelectorAll('.touch-btn').forEach(b => b.classList.remove('pressed')); };
   },
   down(list) { return list.some(k => this.keys.has(k)); },
-  clear() { this.keys.clear(); this.jumpPressed = false; }
+  clear() { this.keys.clear(); this.jumpPressed = false; if (this._touchReset) this._touchReset(); }
 };
 
 class Player {
