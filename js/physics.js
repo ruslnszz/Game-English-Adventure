@@ -5,7 +5,7 @@ const Physics = {
   MOVE_SPEED: 230,      // kecepatan lari maksimum (px/s)
   ACCEL: 1800,          // percepatan gerak
   FRICTION: 2200,       // perlambatan saat tombol dilepas
-  JUMP_VELOCITY: -720,  // tinggi lompatan (±117px)
+  JUMP_VELOCITY: -800,  // tinggi lompatan (±117px)
   JUMP_CUT: 0.45,       // lompatan lebih pendek jika tombol dilepas lebih awal
   COYOTE_TIME: 0.08,    // toleransi lompat sesaat setelah meninggalkan tepi
   JUMP_BUFFER: 0.1,     // toleransi tombol lompat ditekan sesaat sebelum mendarat
