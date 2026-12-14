@@ -85,3 +85,9 @@ The game uses browser LocalStorage key `englishAdventureSave` for unlocked level
 - Player collision dimensions are kept independent from character artwork. Character skins are selected before gameplay and have animated movement feedback.
 - JavaScript syntax and map-layout checks passed; a complete interactive browser playthrough on physical mobile hardware was not performed in this environment.
 - Degree of Comparison PPT was not present in the original project package; quiz questions remain based on the provided topic list, not slide-specific examples.
+
+## Gerbang Kuis (Quiz Gate)
+- Di setiap level ada **gerbang terkunci** (kolom 137, `GATE_COL` di `js/map.js`) tepat sebelum tangga dan bendera. Gerbang adalah tile solid setinggi layar, jadi tidak bisa dilompati.
+- Gerbang hanya terbuka setelah **semua Lucky Block** di level itu dijawab (benar atau salah, blok yang sudah dijawab ditandai centang). Jumlah blok dihitung otomatis dari data level.
+- Notifikasi (`UI.toast`): misi di awal level, progres setiap selesai menjawab (`Lucky Block 2/4`), peringatan + gerbang bergetar saat pemain menabrak gerbang terkunci, dan pesan "GERBANG TERBUKA" saat semua soal terjawab. HUD juga menampilkan `Quiz ? n/total`.
+- Lucky Block digambar ulang dengan gaya glossy (gradien, bevel, pantulan kaca, kilatan menyapu, aura, dan kilau bintang) di `drawLuckyBlocks` pada `js/map.js`.
