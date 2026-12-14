@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,23 +28,23 @@
 
   <section id="screen-characters" class="screen">
     <div class="panel character-panel">
-      <h2>Pilih Karakter</h2>
-      <p>Siapa yang akan menemanimu berpetualang?</p>
+      <h2>Choose Your Character</h2>
+      <p>Who will join you on this adventure?</p>
       <div class="character-grid">
         <button class="character-card selected" data-character="coin" aria-pressed="true">
-          <img src="assets/characters/cat-coin.png" alt="Kucing kuning">
-          <strong>Sumbul</strong><small>Si Kucing Ceria</small>
+          <img src="assets/characters/cat-coin.png" alt="Yellow cat">
+          <strong>Sumbul</strong><small>The Cheerful Cat</small>
         </button>
         <button class="character-card" data-character="glasses" aria-pressed="false">
-          <img src="assets/characters/cat-glasses.png" alt="Kucing berkacamata">
-          <strong>Purnomo</strong><small>Si Kucing Pintar</small>
+          <img src="assets/characters/cat-glasses.png" alt="Cat with glasses">
+          <strong>Purnomo</strong><small>The Smart Cat</small>
         </button>
         <button class="character-card" data-character="hero" aria-pressed="false">
-          <img src="assets/characters/adventurer.png" alt="Petualang">
-          <strong>Adventurer</strong><small>Si Penjelajah</small>
+          <img src="assets/characters/adventurer.png" alt="Adventurer">
+          <strong>Adventurer</strong><small>The Explorer</small>
         </button>
       </div>
-      <button class="btn" id="btn-start-game">Mulai Bermain</button>
+      <button class="btn" id="btn-start-game">Start Game</button>
       <button class="btn back">Back</button>
     </div>
   </section>
@@ -59,6 +59,7 @@
         <tr><td><kbd>Esc</kbd> <kbd>P</kbd></td><td>Pause</td></tr>
       </table>
       <p>Run to the flag at the end of the map. Jump over pipes, pits and spikes, and collect coins on the way. Hit a <b>?</b> Lucky Block from below (hold jump) to get a quiz question; you can also stand on top of it. Hold the jump button longer to jump higher. Falling into a pit sends you back to the start.</p>
+      <p><b>Important:</b> a locked gate blocks the way to the flag. Hit and answer <b>every</b> Lucky Block in the level to open it.</p>
       <button class="btn back">Back</button>
     </div>
   </section>
@@ -76,14 +77,16 @@
   <section id="screen-game" class="screen">
     <div id="stage">
       <canvas id="game" width="800" height="480"></canvas>
-      <div id="hud"><span>Coins <b id="hud-coins">0</b>/<b id="hud-total">0</b></span><span>Level <b id="hud-level">1</b> <small id="hud-levelname"></small></span><span>Lives <b id="hud-lives">3</b> | Score <b id="hud-score">0</b> | Best <b id="hud-best">0</b></span></div>
+      <div id="hud"><span>Coins <b id="hud-coins">0</b>/<b id="hud-total">0</b></span><span id="hud-quizbox" class="hud-quiz">Quiz ? <b id="hud-quiz">0</b>/<b id="hud-quiz-total">0</b></span><span>Level <b id="hud-level">1</b> <small id="hud-levelname"></small></span><span>Lives <b id="hud-lives">3</b> | Score <b id="hud-score">0</b> | Best <b id="hud-best">0</b></span></div>
       <div id="overlay" class="hidden">
         <h2 id="ov-title"></h2><p id="ov-text"></p>
+        <div id="ov-stats" class="hidden"></div>
         <button class="btn" id="ov-main"></button>
         <button class="btn" id="ov-menu">Main Menu</button>
       </div>
+      <div id="toast" role="status" aria-live="polite"></div>
       <div id="quiz-modal" class="hidden"></div>
-      <div id="touch-controls" aria-label="Mobile controls"><button class="touch-btn" data-key="left" aria-label="Left">◀</button><button class="touch-btn" data-key="right" aria-label="Right">▶</button><button class="touch-btn jump-btn" data-key="jump" aria-label="Jump">▲</button></div>
+      <div id="touch-controls" aria-label="Mobile controls"><button type="button" class="touch-btn" data-key="left" aria-label="Left">◀</button><button type="button" class="touch-btn" data-key="right" aria-label="Right">▶</button><button type="button" class="touch-btn jump-btn" data-key="jump" aria-label="Jump">▲</button></div>
     </div>
   </section>
 
